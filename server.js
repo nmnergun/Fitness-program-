@@ -19,7 +19,7 @@ function sign(value){return crypto.createHmac('sha256',SECRET).update(value).dig
 function verify(req){const cookie=(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith('fit_session='));if(!cookie)return false;const token=cookie.slice(12), parts=token.split('.');if(parts.length!==2)return false;const [payload,mac]=parts;const expected=sign(payload);if(mac.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(mac),Buffer.from(expected)))return false;try{const d=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));return d.exp>Date.now();}catch{return false;}}
 function json(res,status,value){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(value));}
 async function body(req){let size=0,chunks=[];for await(const c of req){size+=c.length;if(size>750000)throw Error('Payload too large');chunks.push(c);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.png':'image/png'};
 const attempts=new Map();
 const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://localhost');const route=url.pathname;
@@ -42,7 +42,7 @@ const server=http.createServer(async(req,res)=>{try{
   return json(res,404,{error:'Bulunamadı'});
  }
  if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'Method not allowed'});
- let loc=route==='/'?'index.html':route.slice(1);if(!['index.html','app.js','style.css','manifest.webmanifest','icon.svg','sw.js'].includes(loc)){res.writeHead(404);return res.end('Not found');}
+ let loc=route==='/'?'index.html':route.slice(1);if(!['index.html','app.js','style.css','manifest.webmanifest','icon.svg','sw.js','exercises.js','apple-touch-icon.png','icon-512.png'].includes(loc)){res.writeHead(404);return res.end('Not found');}
  const file=path.join(ROOT,'public',loc);const content=await readFile(file);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'text/javascript; charset=utf-8','Cache-Control':loc==='sw.js'?'no-cache':'public, max-age=300','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'});res.end(req.method==='HEAD'?undefined:content);
  }catch(e){console.error(e);json(res,e.message==='Payload too large'?413:500,{error:'Sunucu hatası'});}});
 await init();server.listen(PORT,'0.0.0.0',()=>console.log(`Fitness app running on ${PORT}`));
